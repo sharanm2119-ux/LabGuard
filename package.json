@@ -1,0 +1,37 @@
+{
+  "name": "labguard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "LabGuard: one-tap lab incident alerts for instructors, network admins and safety officers. Team Eclipse, THINK MIT Pitchfest.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n server,web -c yellow,cyan \"node --watch --disable-warning=ExperimentalWarning server/index.js\" \"vite --host\"",
+    "build": "vite build",
+    "start": "node --disable-warning=ExperimentalWarning server/index.js",
+    "seed": "node --disable-warning=ExperimentalWarning server/seed.js",
+    "simulate-sensor": "node server/tools/fake-sensor.js"
+  },
+  "dependencies": {
+    "express": "^4.22.3",
+    "qrcode": "^1.5.4",
+    "socket.io": "^4.8.4"
+  },
+  "devDependencies": {
+    "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.1",
+    "@fontsource/barlow-semi-condensed": "^5.3.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@vitejs/plugin-react": "^6.3.1",
+    "clsx": "^2.1.1",
+    "concurrently": "^10.1.0",
+    "lucide-react": "^1.88.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7",
+    "socket.io-client": "^4.8.4",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.1"
+  }
+}

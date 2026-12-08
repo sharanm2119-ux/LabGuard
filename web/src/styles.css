@@ -1,0 +1,83 @@
+@import 'tailwindcss';
+@import '@fontsource/barlow-semi-condensed/500.css';
+@import '@fontsource/barlow-semi-condensed/600.css';
+@import '@fontsource/barlow-semi-condensed/700.css';
+@import '@fontsource-variable/atkinson-hyperlegible-next';
+
+@theme {
+  --font-display: 'Barlow Semi Condensed', system-ui, sans-serif;
+  --font-sans: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+
+  --color-mist: #eef2ef;
+  --color-mist-deep: #e2e8e4;
+  --color-paper: #ffffff;
+  --color-line: #d3dbd6;
+  --color-ink: #1c2733;
+  --color-muted: #5a6875;
+  --color-slate: #22313f;
+  --color-slate-2: #2e4052;
+  --color-slate-3: #3d5266;
+
+  --color-teal: #1f7a6d;
+  --color-teal-deep: #155c52;
+  --color-teal-soft: #d6ebe5;
+
+  --color-saffron: #e8a33d;
+  --color-saffron-soft: #fbecd2;
+  --color-saffron-ink: #7d5208;
+
+  --color-fire: #d9484a;
+  --color-fire-deep: #b5302f;
+  --color-fire-soft: #f9dedb;
+  --color-fire-ink: #8f2224;
+
+  --color-peri: #5b7fc7;
+  --color-peri-soft: #e1e9f7;
+  --color-peri-ink: #2f4f8f;
+
+  --color-plum: #9b5c9e;
+  --color-plum-soft: #f1e3f1;
+  --color-plum-ink: #6b3a6e;
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    @apply bg-mist text-ink font-sans antialiased;
+  }
+  h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: 0.005em; }
+  .tabular { font-variant-numeric: tabular-nums; }
+  .num { font-family: var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+  :focus-visible { outline: 3px solid var(--color-peri); outline-offset: 2px; border-radius: 6px; }
+  button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+}
+
+/* A new alert arriving: the one orchestrated motion in the app. */
+@keyframes arrive {
+  from { opacity: 0; transform: translateY(-14px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes halo {
+  0% { box-shadow: 0 0 0 0 var(--halo, rgb(232 163 61 / 0.55)); }
+  100% { box-shadow: 0 0 0 22px rgb(0 0 0 / 0); }
+}
+@keyframes room-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(217 72 74 / 0.5); }
+  50% { box-shadow: 0 0 0 8px rgb(217 72 74 / 0); }
+}
+@keyframes flash-in {
+  0% { opacity: 0; } 12% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; }
+}
+.animate-arrive { animation: arrive 420ms cubic-bezier(.2,.8,.2,1) both, halo 1.6s ease-out 200ms 2; }
+.animate-room { animation: room-pulse 1.6s ease-in-out infinite; }
+.animate-flash { animation: flash-in 2.8s ease-in-out both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-arrive, .animate-room, .animate-flash { animation: none; }
+}
+
+/* Plan drawing: walls of a building outline */
+.plan-hatch {
+  background-image: repeating-linear-gradient(135deg, rgb(34 49 63 / 0.07) 0 2px, transparent 2px 9px);
+}

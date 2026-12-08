@@ -1,0 +1,204 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import clsx from 'clsx';
+import { LogOut, Send, RotateCw, CheckCircle2, MessageSquarePlus, Repeat2 } from 'lucide-react';
+import { useLive, useTick } from '../lib/live.js';
+import { api, getUser, setUser } from '../lib/api.js';
+import { tick, vibrate } from '../lib/sound.js';
+import { ISSUE_UI, IT_TYPES, SAFETY_TYPES, TONE } from '../lib/issues.js';
+import { ago, where } from '../lib/format.js';
+import { BrandMark, StatusSteps, ConnectionDot } from '../components/bits.jsx';
+
+const STATUS_WORDS = { acknowledged: 'acknowledged your alert', in_progress: 'started work on your alert', resolved: 'resolved your alert' };
+
+export default function Report() {
+  const nav = useNavigate();
+  const user = getUser();
+  const [mine, setMine] = useState(() => new Map()); // alerts sent or updated while this screen is open
+  const [toast, setToast] = useState(null);
+  useTick();
+
+  const live = useLive({
+    onEvent: (kind, inc) => {
+      if (!inc || inc.lab.id !== user.lab_id) return;
+      setMine(m => new Map(m).set(inc.id, inc));
+      if (kind === 'updated' && STATUS_WORDS[inc.status]) {
+        tick(); vibrate(80);
+        const who = inc.status === 'acknowledged' && inc.category === 'safety' ? 'Safety team' : 'Network admin';
+        setToast({ text: `${who} ${STATUS_WORDS[inc.status]}`, sub: `${inc.typeLabel}${inc.system ? `, ${inc.system.label}` : ''}`, id: Date.now() });
+      }
+    },
+  });
+
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 4500); return () => clearTimeout(t); }, [toast]);
+
+  const lab = live.labs.find(l => l.id === user.lab_id);
+  const [systemId, setSystemId] = useState(null);
+  const [type, setType] = useState(null);
+  const [note, setNote] = useState('');
+  const [showNote, setShowNote] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  const rule = type ? live.issueTypes[type] : null;
+  const isSafety = type && SAFETY_TYPES.includes(type);
+  const ready = type && (!rule?.needsSystem || systemId);
+  const sendLabel = !type ? 'Pick what is wrong'
+    : !ready ? 'Now pick the system'
+    : isSafety ? 'Send to safety officer and admin' : 'Send to network admin';
+
+  const send = async () => {
+    setBusy(true); setError(null);
+    try {
+      const { incident } = await api('/incidents', { method: 'POST', body: { labId: user.lab_id, systemId: isSafety && !systemId ? null : systemId, type, note: note.trim() || null } });
+      setMine(m => new Map(m).set(incident.id, incident));
+      vibrate(40);
+      setType(null); setSystemId(null); setNote(''); setShowNote(false);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (e) { setError(e.message); } finally { setBusy(false); }
+  };
+
+  // My lab's alerts: open ones from the server plus ones resolved while this screen was open.
+  const tracked = useMemo(() => {
+    const m = new Map(mine);
+    for (const i of live.incidents) if (i.lab.id === user.lab_id) m.set(i.id, i);
+    return [...m.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 4);
+  }, [mine, live.incidents, user.lab_id]);
+
+  const benches = useMemo(() => {
+    const g = new Map();
+    for (const s of lab?.systems || []) g.set(s.bench, [...(g.get(s.bench) || []), s]);
+    return [...g.entries()];
+  }, [lab]);
+
+  return (
+    <div className="min-h-dvh pb-28">
+      <header className="bg-slate px-5 pt-4 pb-5 text-white">
+        <div className="mx-auto flex max-w-lg items-center justify-between">
+          <div className="flex items-center gap-2.5"><BrandMark size={28} /><span className="font-display text-[20px] font-bold">LabGuard</span></div>
+          <div className="flex items-center gap-4">
+            <ConnectionDot connected={live.connected} onDark />
+            <button onClick={() => { setUser(null); nav('/'); }} aria-label="Sign out" className="text-white/70 hover:text-white"><LogOut size={20} /></button>
+          </div>
+        </div>
+        <div className="mx-auto mt-5 max-w-lg">
+          <h1 className="font-display text-[40px] leading-none font-bold">{lab?.name || 'Your lab'}</h1>
+          {lab && <p className="mt-1.5 text-[16px] text-white/75">{where(lab)}</p>}
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-lg px-4">
+        {tracked.length > 0 && (
+          <section aria-label="Your alerts" className="-mt-0 pt-4">
+            <h2 className="font-display text-[20px] font-bold">Your alerts</h2>
+            <ul className="mt-2 space-y-3">
+              {tracked.map(i => {
+                const ui = ISSUE_UI[i.type];
+                return (
+                  <li key={i.id} className={clsx('rounded-2xl border bg-paper p-4', i.status === 'resolved' ? 'border-teal/40' : 'border-line')}>
+                    <div className="flex items-center gap-3">
+                      <span className={clsx('grid size-10 place-items-center rounded-xl', TONE[ui.tone].soft, TONE[ui.tone].ink)}><ui.icon size={20} /></span>
+                      <div className="min-w-0">
+                        <div className="font-bold leading-tight">{i.typeLabel}{i.system ? `, ${i.system.label}` : ''}</div>
+                        <div className="text-[13px] text-muted">Sent {ago(i.createdAt)}{i.system && <>, IP <span className="num text-[14px]">{i.system.ip}</span></>}</div>
+                      </div>
+                    </div>
+                    <div className="mt-4"><StatusSteps inc={i} compact /></div>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
+
+        <section aria-labelledby="pick-issue" className="pt-6">
+          <h2 id="pick-issue" className="font-display text-[24px] font-bold">What is wrong?</h2>
+          <div className="mt-3 grid grid-cols-3 gap-2.5">
+            {IT_TYPES.map(t => <IssueButton key={t} t={t} on={type === t} onPick={setType} />)}
+          </div>
+          <h3 className="mt-5 text-[15px] font-bold text-fire-ink">Emergency</h3>
+          <div className="mt-2 grid grid-cols-2 gap-2.5">
+            {SAFETY_TYPES.map(t => <IssueButton key={t} t={t} on={type === t} onPick={setType} big />)}
+          </div>
+        </section>
+
+        {isSafety ? (
+          <p className="mt-6 rounded-2xl bg-fire-soft px-4 py-3 text-[16px] text-fire-ink">This alert covers the whole lab. The safety officer and admin get the location and safety steps at once.</p>
+        ) : (
+        <section aria-labelledby="pick-system" className="pt-7">
+          <h2 id="pick-system" className="font-display text-[24px] font-bold">Which system?</h2>
+          <p className="text-[15px] text-muted">Tap the PC as it sits in the lab.</p>
+          <div className="mt-3 rounded-2xl border border-line bg-paper p-3">
+            <div className="mb-3 rounded-md bg-mist py-1 text-center text-[13px] text-muted">Front of the lab</div>
+            <div className="space-y-2.5">
+              {benches.map(([bench, systems]) => (
+                <div key={bench} className="grid grid-cols-4 gap-2">
+                  {systems.map(s => {
+                    const on = s.id === systemId;
+                    return (
+                      <button key={s.id} onClick={() => setSystemId(on ? null : s.id)} aria-pressed={on}
+                        className={clsx('relative h-14 rounded-xl border-2 font-display text-[18px] font-semibold tabular transition-colors',
+                          on ? 'border-teal bg-teal text-white' : 'border-line bg-paper hover:border-slate/30',
+                          s.open && !on && 'border-saffron bg-saffron-soft')}>
+                        {s.label}
+                        {s.open && <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-saffron" aria-label="has an open alert" />}
+                        {s.repeatFlag && !s.open && <Repeat2 size={12} className="absolute top-1.5 right-1.5 text-saffron-ink" aria-label="repeat faults" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+        )}
+
+        <section className="pt-5">
+          {!showNote ? (
+            <button onClick={() => setShowNote(true)} className="inline-flex items-center gap-2 text-[15px] font-bold text-teal-deep">
+              <MessageSquarePlus size={18} /> Add a note
+            </button>
+          ) : (
+            <label className="block">
+              <span className="text-[15px] font-bold">Note for the admin</span>
+              <textarea value={note} onChange={e => setNote(e.target.value)} maxLength={280} rows={2} autoFocus
+                placeholder="For example: blue screen after login"
+                className="mt-1.5 w-full rounded-xl border border-line bg-paper px-3 py-2 text-[16px] focus:border-teal focus:outline-none" />
+            </label>
+          )}
+          {error && <p className="mt-3 rounded-xl bg-fire-soft px-3 py-2 text-[15px] text-fire-ink" role="alert">{error}</p>}
+        </section>
+      </main>
+
+      <div className="fixed inset-x-0 bottom-0 border-t border-line bg-paper/95 px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] backdrop-blur">
+        <button onClick={send} disabled={!ready || busy}
+          className={clsx('mx-auto flex h-14 w-full max-w-lg items-center justify-center gap-2.5 rounded-2xl font-display text-[21px] font-bold transition-colors',
+            ready ? (isSafety ? 'bg-fire text-white' : 'bg-teal text-white') : 'bg-mist-deep text-muted')}>
+          {busy ? <RotateCw size={20} className="animate-spin" /> : ready ? <Send size={20} /> : null}
+          {sendLabel}
+        </button>
+      </div>
+
+      {toast && (
+        <div key={toast.id} className="animate-arrive fixed inset-x-4 top-4 z-40 mx-auto flex max-w-lg items-center gap-3 rounded-2xl bg-teal px-4 py-3 text-white shadow-lg shadow-teal-deep/20" role="status">
+          <CheckCircle2 size={24} />
+          <div><div className="font-bold">{toast.text}</div><div className="text-[14px] text-white/80">{toast.sub}</div></div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function IssueButton({ t, on, onPick, big }) {
+  const ui = ISSUE_UI[t];
+  const tone = TONE[ui.tone];
+  return (
+    <button onClick={() => onPick(on ? null : t)} aria-pressed={on}
+      className={clsx('flex flex-col items-start gap-2 rounded-2xl border-2 p-3 text-left transition-colors',
+        big ? 'min-h-[84px]' : 'min-h-[96px]',
+        on ? clsx(tone.solid, tone.border, 'text-white') : clsx('bg-paper', 'border-line hover:border-slate/30'))}>
+      <span className={clsx('grid size-9 place-items-center rounded-lg', on ? 'bg-white/20' : clsx(tone.soft, tone.ink))}><ui.icon size={20} /></span>
+      <span className="text-[15px] leading-tight font-bold">{ui.short}</span>
+    </button>
+  );
+}
