@@ -31,7 +31,7 @@ export function SensorPanel({ sensor }) {
         </div>
         <div className="text-right">
           {value == null ? (
-            <div className="pt-1 text-[14px] text-muted">No reading yet</div>
+            <div className="pt-1 text-[14px] whitespace-nowrap text-muted">No reading yet</div>
           ) : (
             <div className={clsx('num text-[44px] leading-none font-bold', over ? 'text-fire' : 'text-ink')}>
               {Math.round(value)}<span className="text-[22px] text-muted">%</span>

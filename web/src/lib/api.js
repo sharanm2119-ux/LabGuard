@@ -23,6 +23,8 @@ export async function api(path, { method = 'GET', body } = {}) {
 
 let socket;
 export function getSocket() {
-  if (!socket) socket = io({ transports: ['websocket', 'polling'] });
+  // Start with long-polling and upgrade to WebSocket when the network allows it, so phones
+  // still get live alerts on networks or firewalls that block WebSockets.
+  if (!socket) socket = io({ reconnectionDelayMax: 2000 });
   return socket;
 }

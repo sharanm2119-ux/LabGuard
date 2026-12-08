@@ -299,8 +299,10 @@ app.post('/api/demo/reset', (req, res) => {
 
 app.get('/api/join', async (req, res) => {
   const addrs = lanAddresses();
+  // On a hosting service (Render sets RENDER_EXTERNAL_URL) phones join through the public address.
+  const publicUrl = process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL;
   const host = req.query.host || addrs[0]?.address || 'localhost';
-  const url = `http://${host}:${PORT}/`;
+  const url = publicUrl ? publicUrl.replace(/\/?$/, '/') : `http://${host}:${PORT}/`;
   const svg = await QRCode.toString(url, { type: 'svg', margin: 0, color: { dark: '#22313F', light: '#00000000' } });
   res.json({ url, svg, addresses: addrs.map(a => a.address) });
 });

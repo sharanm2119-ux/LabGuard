@@ -69,6 +69,19 @@ smoke), or press **S** on the admin dashboard.
   `10.0.3.12` do not exist on the hotspot, so they show "not responding", which is the point of the demo.
   To show a reachable system, put a real device's IP for one PC in `server/seed.js`.
 
+## Host it online (Render)
+
+The repository includes `render.yaml`, so Render can host it for free with no settings to type.
+
+1. Sign in at render.com with GitHub, then choose **New > Blueprint** and pick this repository.
+2. Click **Apply**. The first build takes a few minutes; the app is then at `https://labguard-xxxx.onrender.com`.
+3. The QR code in the dashboard points phones at that address on its own.
+
+On the free plan the app sleeps after 15 minutes without visitors and takes about a minute to wake,
+so open it before you present. Its data resets on every restart, which suits a demo.
+Anyone with the link can use the demo PINs, so share it only with the judges.
+The ESP32 still posts to the laptop over the hotspot; for the hosted copy use *Simulate smoke*.
+
 ## Develop
 
 `npm run dev` runs the server with auto-restart and the web app with hot reload on port 5173.

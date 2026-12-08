@@ -1,0 +1,12 @@
+# One-click hosting on Render (render.com): New > Blueprint, pick this repository.
+services:
+  - type: web
+    name: labguard
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/labs
+    envVars:
+      - key: NODE_VERSION
+        value: 22.13.0
