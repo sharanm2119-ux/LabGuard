@@ -35,7 +35,7 @@ export function AdminRail({ connected, openCount }) {
         <div className="mt-8 rounded-2xl bg-paper p-4 text-ink">
           <div className="mx-auto w-[148px]" dangerouslySetInnerHTML={{ __html: join.svg }} aria-label="QR code to open LabGuard on a phone" role="img" />
           <p className="mt-3 text-center text-[14px] font-bold leading-snug">Scan to report from a phone</p>
-          <p className="tabular mt-0.5 break-all text-center text-[12px] text-muted">{join.url}</p>
+          <p className="tabular mt-0.5 text-center text-[12px] [overflow-wrap:anywhere] text-muted">{join.url.replace(/^https?:\/\//, "").replace(/\/$/, "")}</p>
         </div>
       )}
 
