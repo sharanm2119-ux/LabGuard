@@ -69,7 +69,7 @@ function Calm({ ready }) {
       <span className="grid size-24 place-items-center rounded-full bg-teal-soft text-teal"><ShieldCheck size={52} strokeWidth={1.8} /></span>
       <h1 className="mt-6 font-display text-[36px] leading-tight font-bold text-teal-deep">{ready ? 'No emergencies right now' : 'Connecting'}</h1>
       <p className="mt-3 max-w-[34ch] text-[17px] text-muted">
-        If a sensor detects smoke or an instructor reports a fire, gas, electrical or medical emergency, this screen turns red with the location and the steps.
+        If a sensor detects smoke or an instructor reports a fire, gas, electrical or medical emergency, this screen turns red with the location and your steps.
       </p>
     </div>
   );
@@ -102,7 +102,7 @@ function Placard({ inc }) {
         </div>
       </div>
 
-      <h2 className="mt-6 font-display text-[24px] font-bold">Do these now</h2>
+      <h2 className="mt-6 font-display text-[24px] font-bold">Your steps</h2>
       <ol className="mt-2 space-y-2.5">
         {inc.steps.map((s, i) => (
           <li key={s} className="flex items-start gap-3 rounded-xl bg-white/15 px-4 py-3">
@@ -111,6 +111,7 @@ function Placard({ inc }) {
           </li>
         ))}
       </ol>
+      <p className="mt-3 text-[15px] text-white/85">The lab instructor's phone shows them the precautions to take in the lab: {inc.instructorSteps[0].toLowerCase()}, and more.</p>
 
       <div className="mt-7 space-y-3">
         {!onTheWay && inc.status !== 'resolved' && (

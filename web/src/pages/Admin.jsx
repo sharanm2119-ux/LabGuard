@@ -120,7 +120,7 @@ function CriticalFlash({ inc }) {
         <div className="mt-4 font-display text-[88px] leading-none font-bold">{inc.typeLabel} in {inc.lab.name}</div>
         <div className="mt-4 text-[28px] text-white/90">{where(inc.lab)}</div>
         <div className="mt-2 text-[22px] text-white/80">
-          {inc.source === 'sensor' ? 'Detected by the smoke sensor. Safety officer alerted.' : 'Reported by the instructor. Safety officer alerted.'}
+          {inc.source === 'sensor' ? 'Detected by the smoke sensor. Safety officer and lab instructor alerted.' : 'Reported by the instructor. Safety officer alerted.'}
         </div>
       </div>
     </div>

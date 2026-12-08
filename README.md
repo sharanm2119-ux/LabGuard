@@ -30,7 +30,7 @@ Sample labs, PCs, IPs and users live in `server/seed.js`: replace them with your
 4. Open `http://localhost:3000` on the laptop and sign in as **Network admin (PIN 2222)**.
    Click **Turn on alert sound** in the left rail once.
 
-Demo PINs: instructor **1111** (Lab 3), instructor **1112** (Lab 1), admin **2222**, safety officer **3333**.
+Demo PINs: instructor **1111** (Lab 3), instructor **1112** (Lab 1), instructor **1115** (Lab 5, the smoke sensor lab), admin **2222**, safety officer **3333**.
 
 ## Phones and the hotspot
 

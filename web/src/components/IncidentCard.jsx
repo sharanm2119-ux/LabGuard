@@ -85,11 +85,14 @@ export function IncidentCard({ inc, fresh }) {
 
           <div className={clsx('mt-4 rounded-xl px-4 py-3', critical ? 'bg-fire-soft' : 'bg-mist')}>
             <div className={clsx('text-[14px] font-bold', critical ? 'text-fire-ink' : 'text-teal-deep')}>
-              {critical ? 'Safety steps, do these now' : 'First steps'}
+              {critical ? 'Safety officer\'s steps' : 'Your first steps'}
             </div>
             <ol className="mt-1.5 list-decimal space-y-1 pl-5 text-[16px]">
               {inc.steps.map(s => <li key={s}>{s}</li>)}
             </ol>
+            <p className="mt-2 text-[13px] text-muted">
+              {critical ? 'The lab instructor\'s phone shows the safety precautions to take in the lab.' : 'The instructor\'s phone shows what to do in the lab meanwhile.'}
+            </p>
           </div>
 
           <div className="mt-5">

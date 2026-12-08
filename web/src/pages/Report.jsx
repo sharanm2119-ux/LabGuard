@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import clsx from 'clsx';
-import { LogOut, Send, RotateCw, CheckCircle2, MessageSquarePlus, Repeat2 } from 'lucide-react';
+import { LogOut, Send, RotateCw, CheckCircle2, MessageSquarePlus, Repeat2, Cpu, User } from 'lucide-react';
 import { useLive, useTick } from '../lib/live.js';
 import { api, getUser, setUser } from '../lib/api.js';
-import { tick, vibrate } from '../lib/sound.js';
+import { tick, vibrate, alarm, unlock } from '../lib/sound.js';
 import { ISSUE_UI, IT_TYPES, SAFETY_TYPES, TONE } from '../lib/issues.js';
 import { ago, where } from '../lib/format.js';
 import { BrandMark, StatusSteps, ConnectionDot } from '../components/bits.jsx';
@@ -16,12 +16,24 @@ export default function Report() {
   const user = getUser();
   const [mine, setMine] = useState(() => new Map()); // alerts sent or updated while this screen is open
   const [toast, setToast] = useState(null);
+  const [emergency, setEmergency] = useState(null); // an emergency in this lab, shown full screen with the precautions
   useTick();
+
+  // Phones only play sound after a tap, so the first tap anywhere turns the alarm on.
+  useEffect(() => {
+    const on = () => unlock();
+    window.addEventListener('pointerdown', on, { once: true });
+    return () => window.removeEventListener('pointerdown', on);
+  }, []);
 
   const live = useLive({
     onEvent: (kind, inc) => {
       if (!inc || inc.lab.id !== user.lab_id) return;
       setMine(m => new Map(m).set(inc.id, inc));
+      if (kind === 'new' && inc.category === 'safety') {
+        setEmergency(inc); alarm(3); vibrate([400, 150, 400, 150, 400]);
+      }
+      if (inc.status === 'resolved') setEmergency(e => (e?.id === inc.id ? null : e));
       if (kind === 'updated' && STATUS_WORDS[inc.status]) {
         tick(); vibrate(80);
         const who = inc.status === 'acknowledged' && inc.category === 'safety' ? 'Safety team' : 'Network admin';
@@ -54,7 +66,7 @@ export default function Report() {
       setMine(m => new Map(m).set(incident.id, incident));
       vibrate(40);
       setType(null); setSystemId(null); setNote(''); setShowNote(false);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (!isSafety) window.scrollTo({ top: 0, behavior: 'smooth' }); // an emergency opens its own full screen
     } catch (e) { setError(e.message); } finally { setBusy(false); }
   };
 
@@ -100,9 +112,10 @@ export default function Report() {
                       <span className={clsx('grid size-10 place-items-center rounded-xl', TONE[ui.tone].soft, TONE[ui.tone].ink)}><ui.icon size={20} /></span>
                       <div className="min-w-0">
                         <div className="font-bold leading-tight">{i.typeLabel}{i.system ? `, ${i.system.label}` : ''}</div>
-                        <div className="text-[13px] text-muted">Sent {ago(i.createdAt)}{i.system && <>, IP <span className="num text-[14px]">{i.system.ip}</span></>}</div>
+                        <div className="text-[13px] text-muted">{i.source === 'sensor' ? 'Raised by the smoke sensor' : 'Sent'} {ago(i.createdAt)}{i.system && <>, IP <span className="num text-[14px]">{i.system.ip}</span></>}</div>
                       </div>
                     </div>
+                    {i.status !== 'resolved' && <DoNow inc={i} />}
                     <div className="mt-4"><StatusSteps inc={i} compact /></div>
                   </li>
                 );
@@ -123,7 +136,7 @@ export default function Report() {
         </section>
 
         {isSafety ? (
-          <p className="mt-6 rounded-2xl bg-fire-soft px-4 py-3 text-[16px] text-fire-ink">This alert covers the whole lab. The safety officer and admin get the location and safety steps at once.</p>
+          <p className="mt-6 rounded-2xl bg-fire-soft px-4 py-3 text-[16px] text-fire-ink">This alert covers the whole lab. As soon as you send it, your phone shows the precautions to take, and the safety officer and admin get the location.</p>
         ) : (
         <section aria-labelledby="pick-system" className="pt-7">
           <h2 id="pick-system" className="font-display text-[24px] font-bold">Which system?</h2>
@@ -179,6 +192,8 @@ export default function Report() {
         </button>
       </div>
 
+      {emergency && <EmergencyNow inc={emergency} onClose={() => setEmergency(null)} />}
+
       {toast && (
         <div key={toast.id} className="animate-arrive fixed inset-x-4 top-4 z-40 mx-auto flex max-w-lg items-center gap-3 rounded-2xl bg-teal px-4 py-3 text-white shadow-lg shadow-teal-deep/20" role="status">
           <CheckCircle2 size={24} />
@@ -200,5 +215,49 @@ function IssueButton({ t, on, onPick, big }) {
       <span className={clsx('grid size-9 place-items-center rounded-lg', on ? 'bg-white/20' : clsx(tone.soft, tone.ink))}><ui.icon size={20} /></span>
       <span className="text-[15px] leading-tight font-bold">{ui.short}</span>
     </button>
+  );
+}
+
+// The precautions for the instructor, on each open alert in "Your alerts".
+function DoNow({ inc }) {
+  const safety = inc.category === 'safety';
+  return (
+    <div className={clsx('mt-3 rounded-xl px-3.5 py-3', safety ? 'bg-fire-soft' : 'bg-mist')}>
+      <div className={clsx('text-[14px] font-bold', safety ? 'text-fire-ink' : 'text-teal-deep')}>{safety ? 'Do this now' : 'While you wait'}</div>
+      <ol className="mt-1 list-decimal space-y-0.5 pl-5 text-[15px]">
+        {inc.instructorSteps.map(s => <li key={s}>{s}</li>)}
+      </ol>
+    </div>
+  );
+}
+
+// Full screen when an emergency is raised in this lab, by the sensor or by the instructor.
+function EmergencyNow({ inc, onClose }) {
+  const ui = ISSUE_UI[inc.type];
+  return (
+    <div className={clsx('fixed inset-0 z-50 overflow-y-auto px-5 pt-6 pb-8 text-white', ui.tone === 'plum' ? 'bg-plum' : 'bg-fire')} role="alertdialog" aria-labelledby="emergency-title">
+      <div className="mx-auto max-w-lg">
+        <div className="flex items-center gap-4">
+          <span className="grid size-16 shrink-0 place-items-center rounded-2xl bg-white/20"><ui.icon size={36} strokeWidth={2.2} /></span>
+          <h1 id="emergency-title" className="font-display text-[40px] leading-[0.95] font-bold">{inc.typeLabel} in your lab</h1>
+        </div>
+        <p className="mt-4 flex items-center gap-2 text-[16px] text-white/90">
+          {inc.source === 'sensor' ? <><Cpu size={18} /> Detected by the smoke sensor.</> : <><User size={18} /> You sent this alert.</>} The safety officer and admin have been alerted.
+        </p>
+        <h2 className="mt-6 font-display text-[24px] font-bold">Do this now</h2>
+        <ol className="mt-2 space-y-2.5">
+          {inc.instructorSteps.map((s, i) => (
+            <li key={s} className="flex items-start gap-3 rounded-xl bg-white/15 px-4 py-3">
+              <span className="tabular grid size-8 shrink-0 place-items-center rounded-full bg-white font-display text-[19px] font-bold text-fire-deep">{i + 1}</span>
+              <span className="pt-0.5 text-[19px] leading-snug font-bold">{s}</span>
+            </li>
+          ))}
+        </ol>
+        <button onClick={onClose} className="mt-7 flex h-16 w-full items-center justify-center gap-2.5 rounded-2xl bg-white font-display text-[22px] font-bold text-fire-deep">
+          <CheckCircle2 /> I have read the steps
+        </button>
+        <p className="mt-3 text-center text-[14px] text-white/80">The steps stay under Your alerts until the safety officer marks the lab safe.</p>
+      </div>
+    </div>
   );
 }

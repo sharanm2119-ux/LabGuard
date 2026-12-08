@@ -52,6 +52,7 @@ function shapeIncident(row, repeats = repeatCounts()) {
     source: row.source,
     note: row.note,
     steps: rule.steps,
+    instructorSteps: rule.instructorSteps,
     routedTo: rule.routedTo,
     lab: { id: row.lab_id, name: row.lab_name, block: row.block, floor: row.floor, room: row.room },
     system: row.system_id ? { id: row.system_id, label: row.system_label, ip: row.ip } : null,
@@ -166,7 +167,7 @@ app.get('/api/bootstrap', (req, res) => {
     incidents: listIncidents({ open: true }),
     sensor: sensorState(1),
     stats: stats(),
-    issueTypes: Object.fromEntries(Object.entries(ISSUE_TYPES).map(([k, v]) => [k, { label: v.label, category: v.category, severity: v.severity, needsSystem: v.needsSystem, steps: v.steps }])),
+    issueTypes: Object.fromEntries(Object.entries(ISSUE_TYPES).map(([k, v]) => [k, { label: v.label, category: v.category, severity: v.severity, needsSystem: v.needsSystem, steps: v.steps, instructorSteps: v.instructorSteps }])),
   });
 });
 

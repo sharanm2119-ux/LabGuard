@@ -129,7 +129,7 @@ function PinPad({ title, pin, error, busy, onPress, onDelete, onBack }) {
         <Key onClick={() => onPress('0')} disabled={busy}>0</Key>
         <Key onClick={onDelete} disabled={busy} label="Delete last digit"><Delete size={22} /></Key>
       </div>
-      <p className="mt-4 text-[13px] text-muted">Demo PINs: instructor 1111, admin 2222, safety officer 3333.</p>
+      <p className="mt-4 text-[13px] text-muted">Demo PINs: instructor 1111 (Lab 3) or 1115 (Lab 5, the smoke sensor lab), admin 2222, safety officer 3333.</p>
     </div>
   );
 }

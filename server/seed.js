@@ -16,6 +16,7 @@ export const LABS = [
 export const USERS = [
   { name: 'Lab 3 instructor', role: 'instructor', pin: '1111', lab_id: 3 },
   { name: 'Lab 1 instructor', role: 'instructor', pin: '1112', lab_id: 1 },
+  { name: 'Lab 5 instructor', role: 'instructor', pin: '1115', lab_id: 5 },
   { name: 'Network admin', role: 'admin', pin: '2222', lab_id: null },
   { name: 'Safety officer', role: 'safety', pin: '3333', lab_id: null },
 ];
