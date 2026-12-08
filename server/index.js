@@ -310,8 +310,11 @@ app.get('/api/join', async (req, res) => {
 
 // ---------- web app ----------
 if (existsSync(DIST)) {
-  app.use(express.static(DIST));
-  app.get(/^(?!\/api|\/socket\.io).*/, (req, res) => res.sendFile(join(DIST, 'index.html')));
+  // Built files have a hash in their name, so they can be cached for good; index.html must
+  // always be fetched fresh, or a browser keeps showing an old version after an update.
+  app.use('/assets', express.static(join(DIST, 'assets'), { immutable: true, maxAge: '1y' }));
+  app.use(express.static(DIST, { setHeaders: res => res.setHeader('Cache-Control', 'no-cache') }));
+  app.get(/^(?!\/api|\/socket\.io).*/, (req, res) => { res.setHeader('Cache-Control', 'no-cache'); res.sendFile(join(DIST, 'index.html')); });
 } else {
   app.get('/', (req, res) => res.type('text').send('LabGuard server is running. Build the web app with "npm run build", or use "npm run dev".'));
 }
