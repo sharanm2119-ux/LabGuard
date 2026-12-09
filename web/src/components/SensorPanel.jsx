@@ -44,7 +44,7 @@ export function SensorPanel({ sensor }) {
         aria-label={value == null ? 'No readings yet' : `Smoke level ${Math.round(value)} percent`}>
         <rect x="0" y={y(sensor.threshold)} width={W} height={H - y(sensor.threshold)} fill="#eef2ef" />
         {area && <path d={area} fill={over ? '#f9dedb' : '#d6ebe5'} />}
-        {line && <path d={line} fill="none" stroke={over ? '#d9484a' : '#1f7a6d'} strokeWidth="2.5" vectorEffect="non-scaling-stroke" />}
+        {line && <path d={line} fill="none" stroke={over ? '#d9484a' : '#3a7a5a'} strokeWidth="2.5" vectorEffect="non-scaling-stroke" />}
         <line x1="0" x2={W} y1={y(sensor.threshold)} y2={y(sensor.threshold)} stroke="#d9484a" strokeWidth="1.5" strokeDasharray="6 5" vectorEffect="non-scaling-stroke" />
       </svg>
       <div className="mt-1 flex items-center justify-between text-[12px] text-muted">

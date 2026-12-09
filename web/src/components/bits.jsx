@@ -6,8 +6,8 @@ import { clock } from '../lib/format.js';
 export function BrandMark({ size = 36, className }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" className={className}>
-      <rect width="32" height="32" rx="9" fill="#1F7A6D" />
-      <path d="M17.5 5 8 18h7l-1.5 9L24 14h-7l.5-9z" fill="#fff" />
+      <rect width="32" height="32" rx="9" fill="#F2C14E" />
+      <path d="M17.5 5 8 18h7l-1.5 9L24 14h-7l.5-9z" fill="#2B2E2D" />
     </svg>
   );
 }

@@ -8,19 +8,19 @@
   --font-display: 'Barlow Semi Condensed', system-ui, sans-serif;
   --font-sans: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
 
-  --color-mist: #eef2ef;
-  --color-mist-deep: #e2e8e4;
+  --color-mist: #f3f4f2;
+  --color-mist-deep: #e7e9e6;
   --color-paper: #ffffff;
-  --color-line: #d3dbd6;
+  --color-line: #d8dbd7;
   --color-ink: #1c2733;
   --color-muted: #5a6875;
-  --color-slate: #22313f;
-  --color-slate-2: #2e4052;
-  --color-slate-3: #3d5266;
+  --color-slate: #2b2e2d;
+  --color-slate-2: #363a38;
+  --color-slate-3: #444947;
 
-  --color-teal: #1f7a6d;
-  --color-teal-deep: #155c52;
-  --color-teal-soft: #d6ebe5;
+  --color-teal: #3a7a5a;
+  --color-teal-deep: #2c5f45;
+  --color-teal-soft: #dcebe2;
 
   --color-saffron: #e8a33d;
   --color-saffron-soft: #fbecd2;
