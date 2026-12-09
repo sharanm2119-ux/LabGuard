@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import clsx from 'clsx';
-import { Radar, RotateCw, Repeat2, Cpu, User } from 'lucide-react';
+import { Radar, RotateCw, Repeat2, Cpu, User, Activity } from 'lucide-react';
 import { ISSUE_UI, TONE, NEXT_ACTION } from '../lib/issues.js';
 import { clock, ago, where, incidentTitle, ordinal } from '../lib/format.js';
 import { api } from '../lib/api.js';
@@ -52,6 +52,11 @@ export function IncidentCard({ inc, fresh }) {
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <h3 className="font-display text-[24px] leading-tight font-bold">{incidentTitle(inc)}</h3>
             {!critical && <SeverityTag severity={inc.severity} />}
+            {inc.source === 'agent' && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-soft px-2.5 py-0.5 text-[13px] font-bold text-teal-deep">
+                <Activity size={14} /> Detected automatically
+              </span>
+            )}
             {inc.repeatFlag && (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-saffron-soft px-2.5 py-0.5 text-[13px] font-bold text-saffron-ink">
                 <Repeat2 size={14} /> {ordinal(inc.repeatCount)} fault on this PC in 30 days
@@ -77,11 +82,16 @@ export function IncidentCard({ inc, fresh }) {
             <dd className="tabular">{clock(inc.createdAt)} <span className="text-muted">({ago(inc.createdAt)})</span></dd>
             <dt className="text-muted">By</dt>
             <dd className="inline-flex items-center gap-1.5">
-              {inc.source === 'sensor' ? 'Sensor, automatically' : <><User size={15} /> {inc.raisedBy || 'Instructor'}</>}
+              {inc.source === 'sensor' ? 'Sensor, automatically'
+                : inc.source === 'agent' ? <><Activity size={15} /> PC health agent, no one had to report it</>
+                : <><User size={15} /> {inc.raisedBy || 'Instructor'}</>}
             </dd>
           </dl>
 
-          {inc.note && <p className="mt-3 rounded-lg bg-mist px-3 py-2 text-[15px]">“{inc.note}”</p>}
+          {inc.note && (inc.source === 'agent'
+            ? <p className="mt-3 rounded-lg bg-mist px-3 py-2 text-[15px]">{inc.note}</p>
+            : <p className="mt-3 rounded-lg bg-mist px-3 py-2 text-[15px]">“{inc.note}”</p>)}
+          {inc.agent && <HeartbeatNow inc={inc} />}
 
           <div className={clsx('mt-4 rounded-xl px-4 py-3', critical ? 'bg-fire-soft' : 'bg-mist')}>
             <div className={clsx('text-[14px] font-bold', critical ? 'text-fire-ink' : 'text-teal-deep')}>
@@ -129,5 +139,30 @@ export function IncidentCard({ inc, fresh }) {
         </div>
       </div>
     </article>
+  );
+}
+
+// Live heartbeat state on an automatic alert: is the PC (or the lab) still silent?
+function HeartbeatNow({ inc }) {
+  const a = inc.agent;
+  if (inc.type === 'lab_down') {
+    const back = a.total > 0 && a.online === a.total;
+    return (
+      <p className={clsx('mt-2 inline-flex items-center gap-2 rounded-full px-3 py-1 text-[14px] font-bold',
+        back ? 'bg-teal-soft text-teal-deep' : 'bg-fire-soft text-fire-ink')}>
+        <Activity size={15} /> Heartbeats now: {a.online} of {a.total} PCs{back ? ', all back online' : ''}
+      </p>
+    );
+  }
+  const back = a.state === 'online';
+  const off = a.state === 'off';
+  return (
+    <p className={clsx('mt-2 inline-flex items-center gap-2 rounded-full px-3 py-1 text-[14px] font-bold',
+      back ? 'bg-teal-soft text-teal-deep' : off ? 'bg-mist text-muted' : 'bg-fire-soft text-fire-ink')}>
+      <Activity size={15} />
+      {back ? `Heartbeat back: ${inc.system.label} is online again`
+        : off ? `${inc.system.label} has since been shut down normally`
+        : `No heartbeat from ${inc.system.label} since ${clock(a.lastSeen)}`}
+    </p>
   );
 }

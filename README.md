@@ -13,6 +13,7 @@ Everything runs on one laptop and its own Wi-Fi hotspot, so the demo needs no in
 | `server/` | Node.js server: Express API, Socket.io live updates, SQLite database, alert rules |
 | `web/` | The four screens (React): sign-in, instructor, admin dashboard + incident log, safety officer |
 | `firmware/esp32_smoke/` | Arduino sketch for the ESP32 + MQ-2 smoke sensor |
+| `agent/` | PC health agent: runs on each lab PC and sends heartbeats |
 
 Alert rules (severity, who is alerted, first steps) live in `server/rules.js`.
 Sample labs, PCs, IPs and users live in `server/seed.js`: replace them with your real labs.
@@ -61,9 +62,41 @@ Wiring for the ESP32 DevKit V1:
 No sensor yet? Run `npm run simulate-sensor` in a second terminal to fake one (type `s` + Enter for
 smoke), or press **S** on the admin dashboard.
 
+## PC health agents (automatic fault detection)
+
+Each lab PC runs a small agent that sends a heartbeat to LabGuard. It needs Node 18 or newer and nothing else:
+
+```
+node agent/labguard-agent.mjs --server https://labguard-7jmu.onrender.com --lab 3 --pc PC-12
+```
+
+Add `--demo` on stage for a 2-second heartbeat (normally every 30 seconds). `--lab` and `--pc` must match a
+system in the lab registry. While it runs, **Q** or **Ctrl+C** shuts it down normally (no alert) and **X**
+simulates a crash (heartbeats stop with no goodbye).
+
+How the server decides to alert:
+
+1. **3 missed heartbeats in a row.** One late heartbeat proves nothing.
+2. **No "shutting down" message first.** A normal shutdown never alerts.
+3. **Lab hours only**, if `LABGUARD_LAB_HOURS` is set (for example `08:00-18:00`, time zone `LABGUARD_TZ`,
+   default Asia/Kolkata). Unset means always.
+4. **A ping check.** The server pings the PC and records the result: no reply means power or network; a reply
+   means the PC is up but frozen, or the agent was closed.
+5. **One alert per lab.** If at least 3 PCs and half the lab go silent together, LabGuard raises one
+   "Many PCs down at once" alert (likely the switch or power) instead of one per PC.
+
+The instructor's phone gets the alert with their steps and a **Not a problem** button, which closes a false
+alarm and logs who closed it. The agent sends only health data (PC name, CPU, memory, uptime), never screens,
+keys or browsing.
+
+On the hosted Render server the ping step cannot reach PCs inside a college network, so it always reports
+no reply there; on a campus the server runs on the college network and the ping works.
+
 ## Demo controls
 
 - **S** on the dashboard, or *Simulate smoke* in the rail: ramps the Lab 5 sensor past the alert level.
+- **L** on the dashboard, or the *Lab 4 PCs* button: starts 12 simulated Lab 4 PCs, then cuts and restores
+  their switch, to show the one-alert-per-lab rule. The panel labels them as simulated.
 - *Reset demo data* (click twice): clears demo alerts and reloads the sample data.
 - *Check if PC-12 responds*: the server pings the system's IP from the registry. Sample IPs like
   `10.0.3.12` do not exist on the hotspot, so they show "not responding", which is the point of the demo.

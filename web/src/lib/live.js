@@ -4,7 +4,7 @@ import { api, getSocket } from './api.js';
 // One hook for everything live: labs, open incidents, the sensor and stats.
 // onEvent lets a screen react to arrivals (sound, flash) without owning the data.
 export function useLive({ onEvent } = {}) {
-  const [state, setState] = useState({ ready: false, labs: [], incidents: [], sensor: null, stats: null, issueTypes: {}, connected: false, error: null });
+  const [state, setState] = useState({ ready: false, labs: [], incidents: [], sensor: null, stats: null, issueTypes: {}, agents: [], fleet: { running: false, cut: false }, connected: false, error: null });
   const cb = useRef(onEvent);
   cb.current = onEvent;
 
@@ -32,6 +32,8 @@ export function useLive({ onEvent } = {}) {
       'labs:status': labs => setState(st => ({ ...st, labs })),
       stats: stats => setState(st => ({ ...st, stats })),
       'sensor:reading': sensor => setState(st => ({ ...st, sensor })),
+      agents: agents => setState(st => ({ ...st, agents })),
+      fleet: fleet => setState(st => ({ ...st, fleet })),
       'demo:reset': () => { load(); cb.current?.('reset'); },
     };
     for (const [k, f] of Object.entries(handlers)) s.on(k, f);

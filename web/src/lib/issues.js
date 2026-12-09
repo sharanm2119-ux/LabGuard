@@ -1,4 +1,4 @@
-import { WifiOff, MonitorX, Keyboard, Flame, Wind, Zap, HeartPulse } from 'lucide-react';
+import { WifiOff, MonitorX, Keyboard, Flame, Wind, Zap, HeartPulse, MonitorOff, ServerOff } from 'lucide-react';
 
 // Display data for each issue type. Colours follow safety-sign meaning:
 // periwinkle for IT faults, fire red for fire, gas and electrical, plum for medical.
@@ -6,6 +6,9 @@ export const ISSUE_UI = {
   network: { icon: WifiOff, tone: 'peri', short: 'Network down' },
   crash: { icon: MonitorX, tone: 'peri', short: 'System crash' },
   hardware: { icon: Keyboard, tone: 'peri', short: 'Hardware fault' },
+  // Raised by the PC health agents, never picked by hand.
+  offline: { icon: MonitorOff, tone: 'peri', short: 'PC not responding' },
+  lab_down: { icon: ServerOff, tone: 'peri', short: 'Many PCs down' },
   fire: { icon: Flame, tone: 'fire', short: 'Fire or smoke' },
   gas: { icon: Wind, tone: 'fire', short: 'Gas leak' },
   electrical: { icon: Zap, tone: 'fire', short: 'Electrical fault' },

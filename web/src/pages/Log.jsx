@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import clsx from 'clsx';
-import { Repeat2, Cpu } from 'lucide-react';
+import { Repeat2, Cpu, Activity } from 'lucide-react';
 import { useLive } from '../lib/live.js';
 import { api } from '../lib/api.js';
 import { ISSUE_UI, TONE } from '../lib/issues.js';
@@ -90,6 +90,7 @@ export default function Log() {
                           <span className={clsx('grid size-7 place-items-center rounded-md', TONE[ui.tone].soft, TONE[ui.tone].ink)}><ui.icon size={15} /></span>
                           {r.typeLabel}
                           {r.source === 'sensor' && <Cpu size={14} className="text-muted" aria-label="raised by sensor" />}
+                          {r.source === 'agent' && <Activity size={14} className="text-muted" aria-label="detected automatically" />}
                         </span>
                       </td>
                       <td className="px-3 py-3">{r.lab.name}{r.system ? `, ${r.system.label}` : ''}</td>

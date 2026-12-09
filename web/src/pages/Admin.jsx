@@ -9,6 +9,7 @@ import { AdminRail } from '../components/AdminRail.jsx';
 import { IncidentCard } from '../components/IncidentCard.jsx';
 import { CampusPlan } from '../components/CampusPlan.jsx';
 import { SensorPanel } from '../components/SensorPanel.jsx';
+import { AgentPanel } from '../components/AgentPanel.jsx';
 
 export default function Admin() {
   const [fresh, setFresh] = useState(new Set());
@@ -38,6 +39,7 @@ export default function Admin() {
     const k = e => {
       if (e.target.closest('input, textarea')) return;
       if (e.key === 's' || e.key === 'S') api('/demo/simulate-sensor', { method: 'POST' });
+      if (e.key === 'l' || e.key === 'L') document.getElementById('fleet-control')?.click();
     };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
@@ -49,7 +51,7 @@ export default function Admin() {
 
   return (
     <div className="flex h-dvh overflow-hidden">
-      <AdminRail connected={live.connected} openCount={incidents.length} />
+      <AdminRail connected={live.connected} openCount={incidents.length} fleet={live.fleet} />
 
       <main className="flex min-w-0 flex-1 flex-col">
         <header className="flex flex-wrap items-end gap-x-10 gap-y-3 border-b border-line bg-paper px-8 py-5">
@@ -78,6 +80,7 @@ export default function Admin() {
 
           <div className="min-h-0 space-y-6 xl:overflow-y-auto">
             <CampusPlan labs={live.labs} />
+            <AgentPanel agents={live.agents} labs={live.labs} />
             <SensorPanel sensor={live.sensor} />
           </div>
         </div>
@@ -103,7 +106,7 @@ function AllClear() {
       <CheckCircle2 size={48} className="text-teal" strokeWidth={1.8} />
       <h2 className="mt-4 font-display text-[30px] font-bold text-teal-deep">All labs are running normally</h2>
       <p className="mt-2 max-w-[44ch] text-[16px] text-muted">
-        When an instructor reports a problem or a sensor detects smoke, the alert appears here at once, with the lab, the system and the first steps.
+        When a PC stops responding, a sensor detects smoke or an instructor reports a problem, the alert appears here at once, with the lab, the system and the first steps.
       </p>
     </div>
   );

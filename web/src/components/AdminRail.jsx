@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import clsx from 'clsx';
-import { Siren, ScrollText, Volume2, VolumeX, LogOut, CloudFog, RotateCcw } from 'lucide-react';
+import { Siren, ScrollText, Volume2, VolumeX, LogOut, CloudFog, RotateCcw, Network } from 'lucide-react';
 import { api, setUser, getUser } from '../lib/api.js';
 import { unlock, soundReady, tick } from '../lib/sound.js';
 import { Brand, ConnectionDot } from './bits.jsx';
 
-export function AdminRail({ connected, openCount }) {
+export function AdminRail({ connected, openCount, fleet = { running: false, cut: false } }) {
   const nav = useNavigate();
   const user = getUser();
   const [join, setJoin] = useState(null);
@@ -53,6 +53,12 @@ export function AdminRail({ connected, openCount }) {
         <button onClick={() => api('/demo/simulate-sensor', { method: 'POST' })}
           className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-[15px] text-white/70 hover:bg-white/6 hover:text-white">
           <CloudFog size={19} /> Simulate smoke <kbd className="ml-auto rounded border border-white/25 px-1.5 text-[12px]">S</kbd>
+        </button>
+        <button id="fleet-control"
+          onClick={() => api('/demo/fleet', { method: 'POST', body: { action: !fleet.running ? 'start' : fleet.cut ? 'restore' : 'cut' } })}
+          className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-[15px] text-white/70 hover:bg-white/6 hover:text-white">
+          <Network size={19} /> {!fleet.running ? 'Start Lab 4 PCs' : fleet.cut ? 'Restore Lab 4 switch' : 'Cut Lab 4 switch'}
+          <kbd className="ml-auto rounded border border-white/25 px-1.5 text-[12px]">L</kbd>
         </button>
         <button
           onClick={() => { if (confirmReset) { api('/demo/reset', { method: 'POST' }); setConfirmReset(false); } else setConfirmReset(true); }}

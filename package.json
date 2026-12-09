@@ -12,7 +12,8 @@
     "build": "vite build",
     "start": "node --disable-warning=ExperimentalWarning server/index.js",
     "seed": "node --disable-warning=ExperimentalWarning server/seed.js",
-    "simulate-sensor": "node server/tools/fake-sensor.js"
+    "simulate-sensor": "node server/tools/fake-sensor.js",
+    "agent": "node agent/labguard-agent.mjs"
   },
   "dependencies": {
     "express": "^4.22.3",

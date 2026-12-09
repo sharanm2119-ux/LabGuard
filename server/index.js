@@ -12,6 +12,7 @@ import {
   SENSOR_CONSECUTIVE, SENSOR_OFFLINE_MS,
 } from './rules.js';
 import { lanAddresses, checkReachable } from './net.js';
+import { createAgents } from './agents.js';
 
 const PORT = Number(process.env.PORT || 3000);
 const DEVICE_KEY = process.env.LABGUARD_DEVICE_KEY || 'labguard-demo-key';
@@ -27,12 +28,13 @@ const http = createServer(app);
 const io = new Server(http, { cors: { origin: true } });
 
 const nowIso = () => new Date().toISOString();
+let agents = null; // PC health agents, set up below
 
 // ---------- shaping ----------
 function repeatCounts() {
   const since = new Date(Date.now() - REPEAT_WINDOW_DAYS * 864e5).toISOString();
   const rows = all(`SELECT system_id, COUNT(*) AS n FROM incidents
-    WHERE system_id IS NOT NULL AND type IN ('crash','hardware','network') AND created_at >= ?
+    WHERE system_id IS NOT NULL AND type IN ('crash','hardware','network','offline') AND created_at >= ?
     GROUP BY system_id`, since);
   return new Map(rows.map(r => [r.system_id, r.n]));
 }
@@ -67,6 +69,8 @@ function shapeIncident(row, repeats = repeatCounts()) {
     checkedAt: row.checked_at,
     repeatCount: n,
     repeatFlag: n >= REPEAT_THRESHOLD,
+    auto: Boolean(rule.auto),
+    agent: agents ? agents.forIncident(row) : null,
     events,
   };
 }
@@ -139,12 +143,20 @@ function createIncident({ labId, systemId = null, sensorId = null, type, note = 
     VALUES (?,?,?,?,?,?,'raised',?,?,?,?)`, labId, systemId, sensorId, type, rule.category, rule.severity, source, note, raisedBy, t);
   const id = Number(r.lastInsertRowid);
   run('INSERT INTO incident_events (incident_id,status,by_user,note,at) VALUES (?,?,?,?,?)', id, 'raised', raisedBy,
-    source === 'sensor' ? 'Raised automatically by the sensor' : null, t);
+    source === 'sensor' ? 'Raised automatically by the sensor' : source === 'agent' ? 'Detected automatically by the PC health agent' : null, t);
   const inc = getIncident(id);
   io.emit('incident:new', inc);
   broadcastLabs();
   return inc;
 }
+
+agents = createAgents({
+  createIncident,
+  getIncident,
+  nowIso,
+  emitIncident: inc => { if (inc) { io.emit('incident:updated', inc); broadcastLabs(); } },
+  emitAgents: list => io.emit('agents', list),
+});
 
 // ---------- API ----------
 const bad = (res, code, message) => res.status(code).json({ error: message });
@@ -167,7 +179,9 @@ app.get('/api/bootstrap', (req, res) => {
     incidents: listIncidents({ open: true }),
     sensor: sensorState(1),
     stats: stats(),
-    issueTypes: Object.fromEntries(Object.entries(ISSUE_TYPES).map(([k, v]) => [k, { label: v.label, category: v.category, severity: v.severity, needsSystem: v.needsSystem, steps: v.steps, instructorSteps: v.instructorSteps }])),
+    agents: agents.list(),
+    fleet: agents.fleetState(),
+    issueTypes: Object.fromEntries(Object.entries(ISSUE_TYPES).map(([k, v]) => [k, { label: v.label, category: v.category, severity: v.severity, needsSystem: v.needsSystem, auto: Boolean(v.auto), steps: v.steps, instructorSteps: v.instructorSteps }])),
   });
 });
 
@@ -179,7 +193,7 @@ app.post('/api/incidents', (req, res) => {
   const u = userFrom(req);
   const { labId, systemId, type, note } = req.body || {};
   const rule = ISSUE_TYPES[type];
-  if (!rule) return bad(res, 400, 'Pick what is wrong before sending.');
+  if (!rule || rule.auto) return bad(res, 400, 'Pick what is wrong before sending.');
   const lab = get('SELECT id FROM labs WHERE id = ?', Number(labId));
   if (!lab) return bad(res, 400, 'Pick a lab before sending.');
   let sys = null;
@@ -267,7 +281,28 @@ setInterval(() => {
   if (s && s.last_seen) io.emit('sensor:reading', s);
 }, 4000);
 
+// ---------- PC health agents ----------
+app.post('/api/agents/heartbeat', (req, res) => {
+  if (req.get('x-device-key') !== DEVICE_KEY) return bad(res, 401, 'Wrong device key.');
+  const b = req.body || {};
+  const out = agents.heartbeat({
+    labId: b.lab, label: b.pc, hostname: b.hostname, ip: b.ip, intervalMs: b.intervalMs,
+    event: b.event === 'shutdown' ? 'shutdown' : null, stats: b.stats,
+  });
+  if (!out) return bad(res, 404, `No system "${b.pc}" in lab ${b.lab}. Check --lab and --pc.`);
+  res.json(out);
+});
+app.get('/api/agents', (req, res) => res.json(agents.list()));
+
 // ---------- demo controls (presenter only) ----------
+app.post('/api/demo/fleet', (req, res) => {
+  const action = String(req.body?.action || '');
+  if (!['start', 'cut', 'restore', 'stop'].includes(action)) return bad(res, 400, 'Unknown action.');
+  const state = agents.demoFleet(action);
+  io.emit('fleet', state);
+  res.json(state);
+});
+
 let simTimer = null;
 app.post('/api/demo/simulate-sensor', (req, res) => {
   // Backup for the stage: ramps the Lab 5 smoke reading past the threshold over about 4 seconds.
@@ -292,6 +327,8 @@ app.post('/api/demo/reset', (req, res) => {
   sensorHistory.clear();
   overCount.clear();
   seed();
+  agents.reset();
+  io.emit('fleet', agents.fleetState());
   io.emit('demo:reset');
   broadcastLabs();
   io.emit('sensor:reading', sensorState(1));
@@ -329,6 +366,7 @@ http.listen(PORT, '0.0.0.0', () => {
   console.log(`  This laptop:   http://localhost:${PORT}/`);
   for (const a of addrs) console.log(`  Phones (${a.name}):  http://${a.address}:${PORT}/`);
   console.log(`\n  ESP32 posts to: http://${addrs[0]?.address || '<laptop-ip>'}:${PORT}/api/sensors/1/reading`);
+  console.log(`  PC agent:       node agent/labguard-agent.mjs --server http://${addrs[0]?.address || '<laptop-ip>'}:${PORT} --lab 3 --pc PC-12 --demo`);
   console.log('  Demo PINs: instructor 1111, admin 2222, safety officer 3333\n');
 });
 

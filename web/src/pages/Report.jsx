@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import clsx from 'clsx';
-import { LogOut, Send, RotateCw, CheckCircle2, MessageSquarePlus, Repeat2, Cpu, User } from 'lucide-react';
+import { LogOut, Send, RotateCw, CheckCircle2, MessageSquarePlus, Repeat2, Cpu, User, Activity } from 'lucide-react';
 import { useLive, useTick } from '../lib/live.js';
 import { api, getUser, setUser } from '../lib/api.js';
 import { tick, vibrate, alarm, unlock } from '../lib/sound.js';
@@ -32,6 +32,10 @@ export default function Report() {
       setMine(m => new Map(m).set(inc.id, inc));
       if (kind === 'new' && inc.category === 'safety') {
         setEmergency(inc); alarm(3); vibrate([400, 150, 400, 150, 400]);
+      }
+      if (kind === 'new' && inc.source === 'agent') {
+        tick(); vibrate([200, 100, 200]);
+        setToast({ text: inc.system ? `${inc.system.label} stopped responding` : `${inc.typeLabel} in ${inc.lab.name}`, sub: 'Detected automatically. The admin has been alerted.', id: Date.now() });
       }
       if (inc.status === 'resolved') setEmergency(e => (e?.id === inc.id ? null : e));
       if (kind === 'updated' && STATUS_WORDS[inc.status]) {
@@ -112,10 +116,11 @@ export default function Report() {
                       <span className={clsx('grid size-10 place-items-center rounded-xl', TONE[ui.tone].soft, TONE[ui.tone].ink)}><ui.icon size={20} /></span>
                       <div className="min-w-0">
                         <div className="font-bold leading-tight">{i.typeLabel}{i.system ? `, ${i.system.label}` : ''}</div>
-                        <div className="text-[13px] text-muted">{i.source === 'sensor' ? 'Raised by the smoke sensor' : 'Sent'} {ago(i.createdAt)}{i.system && <>, IP <span className="num text-[14px]">{i.system.ip}</span></>}</div>
+                        <div className="text-[13px] text-muted">{i.source === 'sensor' ? 'Raised by the smoke sensor' : i.source === 'agent' ? 'Detected automatically' : 'Sent'} {ago(i.createdAt)}{i.system && <>, IP <span className="num text-[14px]">{i.system.ip}</span></>}</div>
                       </div>
                     </div>
                     {i.status !== 'resolved' && <DoNow inc={i} />}
+                    {i.auto && i.status !== 'resolved' && <NotAProblem inc={i} />}
                     <div className="mt-4"><StatusSteps inc={i} compact /></div>
                   </li>
                 );
@@ -227,6 +232,26 @@ function DoNow({ inc }) {
       <ol className="mt-1 list-decimal space-y-0.5 pl-5 text-[15px]">
         {inc.instructorSteps.map(s => <li key={s}>{s}</li>)}
       </ol>
+    </div>
+  );
+}
+
+// On an automatic alert: the instructor can close a false alarm in one tap. It is logged with their name.
+function NotAProblem({ inc }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const dismiss = async () => {
+    setBusy(true); setError(null);
+    try { await api(`/incidents/${inc.id}`, { method: 'PATCH', body: { status: 'resolved', note: 'Not a problem: dismissed by the instructor' } }); }
+    catch (e) { setError(e.message); setBusy(false); }
+  };
+  return (
+    <div className="mt-3">
+      <button onClick={dismiss} disabled={busy}
+        className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-line bg-paper text-[16px] font-bold hover:border-slate/30">
+        {busy ? <RotateCw size={18} className="animate-spin" /> : <Activity size={18} />} {inc.type === 'lab_down' ? 'Not a problem, the lab was switched off' : 'Not a problem, I switched it off'}
+      </button>
+      {error && <p className="mt-2 text-[14px] text-fire-ink">{error}</p>}
     </div>
   );
 }
