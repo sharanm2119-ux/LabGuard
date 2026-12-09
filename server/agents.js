@@ -51,6 +51,16 @@ export function createAgents({ createIncident, getIncident, emitIncident, emitAg
     return null;
   }
 
+  const clock = () => new Intl.DateTimeFormat('en-IN', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
+
+  function closeIncident(id, note) {
+    const t = nowIso();
+    // No one responded, so no response time is recorded: the admin's average stays honest.
+    run("UPDATE incidents SET status = 'resolved', resolved_at = ? WHERE id = ? AND status != 'resolved'", t, id);
+    run('INSERT INTO incident_events (incident_id,status,by_user,note,at) VALUES (?,?,?,?,?)', id, 'resolved', null, note, t);
+    emitIncident(getIncident(id));
+  }
+
   function relatedIncidents(a) {
     const ids = new Set();
     if (a.incidentId) ids.add(a.incidentId);
@@ -58,12 +68,17 @@ export function createAgents({ createIncident, getIncident, emitIncident, emitAg
     return [...ids];
   }
 
-  function heartbeat({ labId, label, systemId, hostname, ip, intervalMs, event, stats, virtual = false }) {
+  function heartbeat({ labId, label, systemId, hostname, ip, intervalMs, event, stats, sentAt, virtual = false }) {
     const sys = systemId
       ? get('SELECT s.id, s.lab_id, s.label, s.ip FROM systems s WHERE s.id = ?', Number(systemId))
       : get('SELECT s.id, s.lab_id, s.label, s.ip FROM systems s WHERE s.lab_id = ? AND upper(s.label) = upper(?)', Number(labId), String(label || ''));
     if (!sys) return null;
     const prev = agents.get(sys.id);
+    // A slow heartbeat that was sent before the goodbye must not bring the PC back online.
+    const at = Number(sentAt) || 0;
+    if (prev && event !== 'shutdown' && prev.state === 'off' && at && prev.offAt && at < prev.offAt)
+      return { system: sys.label, labId: sys.lab_id, state: prev.state, intervalMs: prev.intervalMs, missesBeforeAlert: HEARTBEAT_MISSES };
+    const prevState = prev ? prev.state : null;
     const wasSilent = prev && silent(prev);
     const a = prev || { systemId: sys.id, labId: sys.lab_id, label: sys.label, firstSeen: nowIso() };
     Object.assign(a, {
@@ -81,12 +96,20 @@ export function createAgents({ createIncident, getIncident, emitIncident, emitAg
       } : a.stats,
     });
     a.state = event === 'shutdown' ? 'off' : 'online';
+    if (event === 'shutdown') a.offAt = at || Date.now();
     if (event !== 'shutdown') { a.missingSince = null; }
     agents.set(sys.id, a);
-    // Back after an alert: refresh the cards so they show "heartbeat back".
-    if (wasSilent || event === 'shutdown') for (const id of relatedIncidents(a)) emitIncident(getIncident(id));
+    if (wasSilent && a.state === 'online') {
+      // Back after an alert: the PC is working again, so its alert closes by itself.
+      const back = `${a.label} came back online at ${clock()}: closed automatically`;
+      for (const r of all("SELECT id FROM incidents WHERE status != 'resolved' AND source = 'agent' AND type = 'offline' AND system_id = ?", a.systemId)) closeIncident(r.id, back);
+      // A lab-wide alert closes once no PC in that lab is still silent.
+      const labSilent = [...agents.values()].some(x => x.labId === a.labId && silent(x));
+      if (!labSilent) for (const r of all("SELECT id FROM incidents WHERE status != 'resolved' AND source = 'agent' AND type = 'lab_down' AND lab_id = ?", a.labId)) closeIncident(r.id, 'All PCs in the lab are back online: closed automatically');
+      for (const id of relatedIncidents(a)) emitIncident(getIncident(id));
+    } else if (event === 'shutdown') for (const id of relatedIncidents(a)) emitIncident(getIncident(id));
     if (a.state === 'online') a.incidentId = null;
-    if (!prev || prev.state !== a.state) emitAgents(list());
+    if (prevState !== a.state) emitAgents(list());
     return { system: sys.label, labId: sys.lab_id, state: a.state, intervalMs: a.intervalMs, missesBeforeAlert: HEARTBEAT_MISSES };
   }
 
@@ -142,12 +165,7 @@ export function createAgents({ createIncident, getIncident, emitIncident, emitAg
           group = { id: inc.id };
           // Fold any single-PC alerts from this lab into the lab alert.
           for (const a of down) {
-            if (a.incidentId && a.incidentId !== inc.id) {
-              const t = nowIso();
-              run("UPDATE incidents SET status = 'resolved', acked_at = COALESCE(acked_at, ?), progress_at = COALESCE(progress_at, ?), resolved_at = ? WHERE id = ? AND status != 'resolved'", t, t, t, a.incidentId);
-              run('INSERT INTO incident_events (incident_id,status,by_user,note,at) VALUES (?,?,?,?,?)', a.incidentId, 'resolved', null, 'Merged into the lab-wide alert', t);
-              emitIncident(getIncident(a.incidentId));
-            }
+            if (a.incidentId && a.incidentId !== inc.id) closeIncident(a.incidentId, 'Merged into the lab-wide alert');
           }
         }
         for (const a of down) { a.state = 'grouped'; a.incidentId = group.id; }

@@ -287,7 +287,7 @@ app.post('/api/agents/heartbeat', (req, res) => {
   const b = req.body || {};
   const out = agents.heartbeat({
     labId: b.lab, label: b.pc, hostname: b.hostname, ip: b.ip, intervalMs: b.intervalMs,
-    event: b.event === 'shutdown' ? 'shutdown' : null, stats: b.stats,
+    event: b.event === 'shutdown' ? 'shutdown' : null, stats: b.stats, sentAt: b.sentAt,
   });
   if (!out) return bad(res, 404, `No system "${b.pc}" in lab ${b.lab}. Check --lab and --pc.`);
   res.json(out);

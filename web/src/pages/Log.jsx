@@ -95,7 +95,7 @@ export default function Log() {
                       </td>
                       <td className="px-3 py-3">{r.lab.name}{r.system ? `, ${r.system.label}` : ''}</td>
                       <td className="px-3 py-3"><SeverityTag severity={r.severity} /></td>
-                      <td className="tabular px-3 py-3">{duration(r.responseSeconds) ?? <span className="text-muted">Waiting</span>}</td>
+                      <td className="tabular px-3 py-3">{duration(r.responseSeconds) ?? <span className="text-muted">{r.status === 'resolved' ? 'Not needed' : 'Waiting'}</span>}</td>
                       <td className="tabular px-3 py-3">{duration(fix) ?? <span className="text-muted">Open</span>}</td>
                       <td className="px-5 py-3">
                         <span className={clsx('rounded-full px-2.5 py-0.5 text-[13px] font-bold',

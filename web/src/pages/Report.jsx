@@ -38,7 +38,13 @@ export default function Report() {
         setToast({ text: inc.system ? `${inc.system.label} stopped responding` : `${inc.typeLabel} in ${inc.lab.name}`, sub: 'Detected automatically. The admin has been alerted.', id: Date.now() });
       }
       if (inc.status === 'resolved') setEmergency(e => (e?.id === inc.id ? null : e));
-      if (kind === 'updated' && STATUS_WORDS[inc.status]) {
+      const last = inc.events?.at(-1)?.note || '';
+      if (kind === 'updated' && inc.status === 'resolved' && /closed automatically/.test(last)) {
+        tick(); vibrate(80);
+        setToast({ text: inc.system ? `${inc.system.label} is back online` : `${inc.lab.name} is back online`, sub: 'The alert closed by itself.', id: Date.now() });
+      } else if (kind === 'updated' && inc.status === 'resolved' && /^Not a problem/.test(last)) {
+        setToast({ text: 'Alert closed', sub: `${inc.typeLabel}${inc.system ? `, ${inc.system.label}` : ''}`, id: Date.now() });
+      } else if (kind === 'updated' && STATUS_WORDS[inc.status]) {
         tick(); vibrate(80);
         const who = inc.status === 'acknowledged' && inc.category === 'safety' ? 'Safety team' : 'Network admin';
         setToast({ text: `${who} ${STATUS_WORDS[inc.status]}`, sub: `${inc.typeLabel}${inc.system ? `, ${inc.system.label}` : ''}`, id: Date.now() });
@@ -121,7 +127,14 @@ export default function Report() {
                     </div>
                     {i.status !== 'resolved' && <DoNow inc={i} />}
                     {i.auto && i.status !== 'resolved' && <NotAProblem inc={i} />}
-                    <div className="mt-4"><StatusSteps inc={i} compact /></div>
+                    {(() => {
+                      const last = i.status === 'resolved' ? i.events?.at(-1)?.note || '' : '';
+                      const closed = /closed automatically/.test(last) ? 'Back online. The alert closed by itself.'
+                        : /^Not a problem/.test(last) ? 'You closed it: not a problem.' : null;
+                      return closed
+                        ? <p className="mt-4 flex items-center gap-2 rounded-xl bg-teal-soft px-3 py-2.5 text-[15px] font-bold text-teal-deep"><CheckCircle2 size={18} /> {closed}</p>
+                        : <div className="mt-4"><StatusSteps inc={i} compact /></div>;
+                    })()}
                   </li>
                 );
               })}

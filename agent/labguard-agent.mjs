@@ -56,7 +56,7 @@ const time = () => new Date().toLocaleTimeString();
 let sent = 0, failing = false;
 
 async function beat(event) {
-  const body = { lab: LAB, pc: PC, hostname: os.hostname(), ip: lanIp(), intervalMs: INTERVAL, stats: stats() };
+  const body = { lab: LAB, pc: PC, hostname: os.hostname(), ip: lanIp(), intervalMs: INTERVAL, stats: stats(), sentAt: Date.now() };
   if (event) body.event = event;
   const r = await fetch(`${SERVER}/api/agents/heartbeat`, {
     method: 'POST',
@@ -82,8 +82,10 @@ async function loop() {
   }
 }
 
-let timer = null;
+let timer = null, stopping = false;
 async function stop(clean) {
+  if (stopping) return;
+  stopping = true;
   clearInterval(timer);
   if (clean) {
     try { await beat('shutdown'); console.log(`\n${time()}  told the server this PC is shutting down normally. No alert will be raised.`); }
@@ -95,9 +97,7 @@ async function stop(clean) {
 }
 
 console.log(`LabGuard PC agent\n  Server:    ${SERVER}\n  This PC:   Lab ${LAB}, ${PC} (${os.hostname()}, ${lanIp() || 'no LAN address'})\n  Heartbeat: every ${INTERVAL / 1000} s${DEMO ? ' (demo mode)' : ''}\n  Keys:      Q or Ctrl+C = normal shutdown, X = simulate a crash\n`);
-await loop();
-timer = setInterval(loop, INTERVAL);
-
+// Listen for Ctrl+C, Q and X before the first heartbeat, so a goodbye is never lost.
 process.on('SIGINT', () => stop(true));
 process.on('SIGTERM', () => stop(true));
 process.on('SIGHUP', () => stop(true)); // console window closed on Windows
@@ -109,3 +109,6 @@ if (process.stdin.isTTY) {
     if (k === 'x' || k === 'X') stop(false);
   });
 }
+
+await loop();
+if (!stopping) timer = setInterval(loop, INTERVAL);

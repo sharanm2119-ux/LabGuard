@@ -86,7 +86,9 @@ How the server decides to alert:
    "Many PCs down at once" alert (likely the switch or power) instead of one per PC.
 
 The instructor's phone gets the alert with their steps and a **Not a problem** button, which closes a false
-alarm and logs who closed it. The agent sends only health data (PC name, CPU, memory, uptime), never screens,
+alarm and logs who closed it. When a PC's heartbeat comes back, its alert **closes by itself** (logged as
+"closed automatically", with no response time counted), and a lab-wide alert closes once every PC in the lab
+is back. The agent sends only health data (PC name, CPU, memory, uptime), never screens,
 keys or browsing.
 
 On the hosted Render server the ping step cannot reach PCs inside a college network, so it always reports
