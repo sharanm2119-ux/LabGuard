@@ -180,12 +180,13 @@ export function createAgents({ createIncident, getIncident, emitIncident, emitAg
   }
   const fleetState = () => ({ running: Boolean(fleet), cut: Boolean(fleet?.cut) });
 
-  // After "Reset demo data" the incidents are gone: forget links and simulated PCs.
+  // After "Reset demo data" the incidents are gone: forget links, simulated PCs and any PC
+  // that is not reporting right now. Running agents reappear with their next heartbeat.
   function reset() {
     demoFleet('stop');
-    for (const a of agents.values()) {
-      a.incidentId = null;
-      if (a.state !== 'off') a.state = Date.now() - a.lastSeenMs < a.intervalMs * HEARTBEAT_MISSES ? 'online' : 'quiet';
+    for (const [id, a] of agents) {
+      const live = a.state !== 'off' && Date.now() - a.lastSeenMs < a.intervalMs * HEARTBEAT_MISSES;
+      if (live) { a.state = 'online'; a.incidentId = null; } else agents.delete(id);
     }
     emitAgents(list());
   }
